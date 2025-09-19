@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SmartLedger — Full App</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f8ff; --card:#ffffff; --muted:#64748b; --accent:#2563eb; --success:#16a34a; --danger:#ef4444;
+  --glass: rgba(255,255,255,0.7);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(180deg,#f7fbff 0%,var(--bg) 100%);color:#0f172a;min-height:100vh}
+.app{display:flex;min-height:100vh}
+
+/* Sidebar */
+.sidebar{
+  width:260px;background:var(--card);padding:20px;box-shadow:0 8px 30px rgba(2,6,23,0.06);display:flex;flex-direction:column;gap:16px
+}
+.brand{display:flex;gap:12px;align-items:center}
+.logo{width:46px;height:46px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#7c3aed);display:flex;align-items:center;justify-content:center;color:white;font-weight:700}
+.nav{display:flex;flex-direction:column;gap:6px}
+.nav button{background:transparent;border:0;padding:10px 12px;text-align:left;border-radius:8px;cursor:pointer;color:var(--muted);font-weight:600}
+.nav button.active{background:linear-gradient(90deg,rgba(37,99,235,0.08),rgba(124,58,237,0.06));color:var(--accent)}
+
+/* Main */
+.main{flex:1;padding:20px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.search{flex:1;max-width:720px;background:var(--card);padding:10px 12px;border-radius:12px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 18px rgba(2,6,23,0.03)}
+.search input{border:0;outline:0;background:transparent;width:100%;font-size:14px}
+.controls{display:flex;gap:8px;align-items:center}
+.btn{padding:10px 12px;border-radius:10px;border:0;cursor:pointer;background:var(--accent);color:white}
+.btn.ghost{background:transparent;color:var(--accent);border:1px dashed rgba(37,99,235,0.12)}
+.small{padding:8px 10px;border-radius:8px}
+
+/* Page containers */
+.page{display:none}
+.page.active{display:block}
+
+/* Cards & layout */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+.card{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.03)}
+.card h3{margin:0 0 8px 0;color:var(--muted);font-size:13px}
+.card p{margin:0;font-size:20px;font-weight:700}
+
+/* lists & forms */
+.form{background:var(--card);padding:12px;border-radius:10px;box-shadow:0 6px 18px rgba(2,6,23,0.02);margin-bottom:12px}
+.form input, .form select, .form textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #e6e9ef;margin-top:8px}
+.row{display:flex;gap:8px}
+.col{flex:1}
+
+/* customers list */
+.customer{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:8px}
+.avatar{width:46px;height:46px;border-radius:10px;background:linear-gradient(135deg,#fde68a,#f97316);display:flex;align-items:center;justify-content:center;color:#1f2937;font-weight:700;margin-right:10px}
+
+/* transactions table */
+.table{width:100%;border-collapse:collapse}
+.table th,.table td{padding:10px;border-bottom:1px dashed #eef2f7;text-align:left}
+.muted{color:var(--muted);font-size:13px}
+
+/* footer & responsiveness */
+footer{margin-top:18px;color:var(--muted);font-size:13px}
+@media (max-width:980px){.cards{grid-template-columns:repeat(2,1fr)}.sidebar{display:none}.search{max-width:unset}}
+@media (max-width:640px){.cards{grid-template-columns:1fr}.top{flex-direction:column;align-items:stretch}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" role="navigation" aria-label="Main navigation">
+    <div class="brand">
+      <div class="logo">SL</div>
+      <div>
+        <div style="font-weight:700">SmartLedger</div>
+        <div class="muted" style="font-size:13px">Digital ledger for shops</div>
+      </div>
+    </div>
+
+    <nav class="nav" role="menubar" aria-label="Sections">
+      <button class="nav-btn active" data-page="landing">🏠 Home</button>
+      <button class="nav-btn" data-page="dashboard">📊 Dashboard</button>
+      <button class="nav-btn" data-page="credits">➕ Credits</button>
+      <button class="nav-btn" data-page="debits">➖ Debits</button>
+      <button class="nav-btn" data-page="customers">👥 Customers</button>
+      <button class="nav-btn" data-page="transactions">🧾 Transactions</button>
+      <button class="nav-btn" data-page="reports">📈 Reports</button>
+      <button class="nav-btn" data-page="settings">⚙️ Settings</button>
+    </nav>
+
+    <div style="margin-top:auto">
+      <div class="muted">v1.0 • Local demo</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="top">
+      <div class="search" role="search" aria-label="Quick entry">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M21 21l-4.35-4.35" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="11" cy="11" r="6" stroke="#94a3b8" stroke-width="1.5"></circle></svg>
+        <input id="quickInput" placeholder="Type or paste text (e.g. 'Credit 500 to Ravi')" />
+      </div>
+
+      <div class="controls">
+        <button id="micBtn" class="small" title="Voice input">🎤</button>
+        <label class="small" title="Camera (back)">
+          📷
+          <input id="cameraInput" type="file" accept="image/*" capture="environment" style="display:none">
+        </label>
+        <button id="parseBtn" class="small">➕ Add</button>
+      </div>
+    </div>
+
+    <!-- Landing / Home -->
+    <section id="landing" class="page active">
+      <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
+        <div style="flex:1;min-width:260px">
+          <h1 style="margin:0 0 8px 0">Smart Digital Ledger & Customer Management</h1>
+          <p class="muted">Manage credits & debits with voice, photos, or quick text — designed for shopkeepers and small businesses.</p>
+          <div style="display:flex;gap:10px;margin-top:14px">
+            <button class="btn" onclick="navTo('dashboard')">Try Dashboard</button>
+            <button class="btn ghost" onclick="navTo('reports')">See Reports</button>
+          </div>
+
+          <div style="display:flex;gap:12px;margin-top:20px;flex-wrap:wrap">
+            <div class="card" style="min-width:200px">
+              <h3>📷 Photo Entry</h3>
+              <p class="muted">Snap a bill — attach to a transaction.</p>
+            </div>
+            <div class="card" style="min-width:200px">
+              <h3>🎤 Voice Commands</h3>
+              <p class="muted">Say “Credit 500 to Rajesh” and it’s recorded.</p>
+            </div>
+            <div class="card" style="min-width:200px">
+              <h3>📊 Reports</h3>
+              <p class="muted">Daily summaries, balances & simple charts.</p>
+            </div>
+          </div>
+        </div>
+
+        <div style="width:360px;min-width:260px">
+          <div class="card">
+            <h3 style="margin:0 0 8px 0">Quick Demo (local)</h3>
+            <p class="muted" style="margin:0 0 8px 0">Use the input above or try voice/camera in the top-right.</p>
+            <img src="" id="landingPreview" alt="" style="width:100%;border-radius:8px;display:none" />
+            <div class="muted" style="margin-top:8px">This demo stores data in your browser only.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="dashboard" class="page">
+      <div class="cards" aria-live="polite">
+        <div class="card"><h3>Total Customers</h3><p id="totalCustomers">0</p></div>
+        <div class="card"><h3>Net Balance</h3><p id="netBalance">₹0</p></div>
+        <div class="card"><h3>Transactions</h3><p id="totalTx">0</p></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 360px;gap:16px;align-items:start">
+        <div>
+          <div class="form">
+            <h3 style="margin:0">Recent Transactions</h3>
+            <div id="recentList" class="muted" style="margin-top:8px">No transactions yet.</div>
+          </div>
+
+          <div class="form">
+            <h3 style="margin:0">Activity</h3>
+            <div id="activityLog" class="muted" style="margin-top:8px">—</div>
+          </div>
+        </div>
+
+        <aside>
+          <div class="form">
+            <h3 style="margin:0">Quick Manual Add</h3>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <select id="quickType" style="padding:8px;border-radius:8px;border:1px solid #e6e9ef">
+                <option value="credit">Credit</option>
+                <option value="debit">Debit</option>
+              </select>
+              <input id="quickAmount" placeholder="Amount" style="padding:8px;border-radius:8px;border:1px solid #e6e9ef" />
+            </div>
+            <input id="quickName" placeholder="Customer name" style="margin-top:8px;padding:8px;border-radius:8px;border:1px solid #e6e9ef" />
+            <button id="quickAddBtn" style="margin-top:8px" class="btn">Add</button>
+          </div>
+
+          <div class="form">
+            <h3 style="margin:0">Customers</h3>
+            <div id="dashCustomers" style="margin-top:8px"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Credits -->
+    <section id="credits" class="page">
+      <div class="form">
+        <h3 style="margin:0">Add Credit (Manual)</h3>
+        <div class="row" style="margin-top:8px">
+          <div class="col"><input id="creditName" placeholder="Customer name" /></div>
+          <div style="width:160px"><input id="creditAmount" placeholder="Amount" type="number" /></div>
+        </div>
+        <input id="creditNote" placeholder="Note (optional)" />
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="creditAdd" class="btn">Add Credit</button>
+          <label style="align-self:center">
+            📷 <input id="creditPhoto" type="file" accept="image/*" capture="environment" style="display:none" />
+          </label>
+        </div>
+      </div>
+
+      <div class="form">
+        <h3 style="margin:0">Credits List</h3>
+        <div id="creditsList" class="muted" style="margin-top:8px">No credits yet.</div>
+      </div>
+    </section>
+
+    <!-- Debits -->
+    <section id="debits" class="page">
+      <div class="form">
+        <h3 style="margin:0">Add Debit (Manual)</h3>
+        <div class="row" style="margin-top:8px">
+          <div class="col"><input id="debitName" placeholder="Customer name" /></div>
+          <div style="width:160px"><input id="debitAmount" placeholder="Amount" type="number" /></div>
+        </div>
+        <input id="debitNote" placeholder="Note (optional)" />
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="debitAdd" class="btn" style="background:var(--danger)">Add Debit</button>
+          <label style="align-self:center">
+            📷 <input id="debitPhoto" type="file" accept="image/*" capture="environment" style="display:none" />
+          </label>
+        </div>
+      </div>
+
+      <div class="form">
+        <h3 style="margin:0">Debits List</h3>
+        <div id="debitsList" class="muted" style="margin-top:8px">No debits yet.</div>
+      </div>
+    </section>
+
+    <!-- Customers -->
+    <section id="customers" class="page">
+      <div class="form">
+        <h3 style="margin:0">Create Customer</h3>
+        <div class="row" style="margin-top:8px">
+          <input id="custName" placeholder="Name" />
+          <input id="custPhone" placeholder="Phone (optional)" />
+          <button id="createCust" class="btn">Create</button>
+        </div>
+      </div>
+
+      <div class="form">
+        <h3 style="margin:0">All Customers</h3>
+        <div id="allCustomers" style="margin-top:8px"></div>
+      </div>
+    </section>
+
+    <!-- Transactions -->
+    <section id="transactions" class="page">
+      <div class="form">
+        <h3 style="margin:0">All Transactions</h3>
+        <div id="allTransactions" style="margin-top:8px"></div>
+      </div>
+    </section>
+
+    <!-- Reports -->
+    <section id="reports" class="page">
+      <div class="form">
+        <h3 style="margin:0">Summary</h3>
+        <div style="display:flex;gap:10px;margin-top:8px">
+          <div style="flex:1">
+            <div class="muted">Total Credits</div>
+            <div id="sumCredits" style="font-weight:700;font-size:18px;margin-top:6px">₹0</div>
+          </div>
+          <div style="flex:1">
+            <div class="muted">Total Debits</div>
+            <div id="sumDebits" style="font-weight:700;font-size:18px;margin-top:6px">₹0</div>
+          </div>
+          <div style="flex:1">
+            <div class="muted">Net</div>
+            <div id="sumNet" style="font-weight:700;font-size:18px;margin-top:6px">₹0</div>
+          </div>
+        </div>
+        <canvas id="reportChart" height="120" style="width:100%;margin-top:12px;border-radius:8px"></canvas>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section id="settings" class="page">
+      <div class="form">
+        <h3 style="margin:0">Settings</h3>
+        <div class="muted" style="margin-top:8px">This demo stores data locally in your browser. Use Reset to clear demo data.</div>
+        <div style="display:flex;gap:8px;margin-top:12px"><button id="exportBtn" class="btn ghost">Export JSON</button><button id="importBtn" class="btn ghost">Import JSON</button><button id="resetBtn" class="btn" style="background:#ef4444">Reset</button></div>
+        <input id="importFile" type="file" accept=".json" style="display:none;margin-top:8px" />
+      </div>
+    </section>
+
+    <footer class="muted">Made for small businesses • Works offline in your browser</footer>
+  </main>
+</div>
+
+<script>
+/* -----------------------------
+   App state & persistence
+   ----------------------------- */
+const STORAGE_KEY = 'smartledger_app_v1';
+let state = {customers:[], transactions:[]}; // each customer: {id,name,phone,photo}, transaction: {id,customerId,type,amount,date,note,photo}
+
+// helpers
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const fmt = n => '₹' + Number(n||0).toLocaleString('en-IN');
+
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); renderAll(); }
+function load() { const raw = localStorage.getItem(STORAGE_KEY); if(raw){ state = JSON.parse(raw); } renderAll(); }
+
+/* -----------------------------
+   Navigation
+   ----------------------------- */
+$$('.nav-btn').forEach(btn => btn.addEventListener('click', e => {
+  $$('.nav-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  navTo(btn.dataset.page);
+}));
+
+function navTo(page){
+  $$('section.page').forEach(p=>p.classList.remove('active'));
+  const el = $('#'+page);
+  if(el) el.classList.add('active');
+  // focus quick input when appropriate
+  if(page === 'dashboard') $('#quickInput').focus();
+  renderAll();
+}
+
+/* -----------------------------
+   Utility: find or create customer
+   ----------------------------- */
+function findCustomerByName(name){
+  if(!name) return null;
+  return state.customers.find(c => c.name.trim().toLowerCase() === name.trim().toLowerCase());
+}
+function createCustomer(name, phone, photo){
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+  const c = { id, name: name.trim(), phone: phone||'', photo: photo||null };
+  state.customers.push(c);
+  save();
+  return c;
+}
+
+/* -----------------------------
+   Add transaction (central)
+   ----------------------------- */
+function addTransaction({type, amount, name, note, photo}){
+  if(!type || !amount || !name){
+    showActivity('Could not add — missing fields.');
+    return false;
+  }
+  let customer = findCustomerByName(name);
+  if(!customer) customer = createCustomer(name);
+  const tx = { id: Date.now().toString(36)+Math.random().toString(36).slice(2,6), customerId: customer.id, type, amount: Number(amount), date: new Date().toISOString().slice(0,10), note: note||'', photo: photo||null };
+  state.transactions.push(tx);
+  save();
+  showActivity(`${type.toUpperCase()} ${fmt(amount)} — ${customer.name}`);
+  return true;
+}
+
+/* -----------------------------
+   Parsing quick text/voice input
+   ----------------------------- */
+function parseCommand(text, photoData){
+  if(!text) return false;
+  // Normalize
+  const t = text.replace(/[₹,]/g,'').replace(/–/g,'-');
+  // Find type
+  let type = null;
+  if(/\bcredit\b/i.test(t)) type = 'credit';
+  else if(/\bdebit\b/i.test(t)) type = 'debit';
+  else if(/\bpaid\b/i.test(t) || /\breceived\b/i.test(t)) type = 'credit';
+  else if(/\bowe\b/i.test(t) || /\bowing\b/i.test(t) || /\bcharge\b/i.test(t)) type = 'debit';
+
+  // Amount (first number)
+  const m = t.match(/(-?\d+(\.\d+)?)/);
+  const amount = m ? parseFloat(m[0]) : null;
+
+  // Name detection: after 'to' or 'from' or 'for' or last word if common
+  let name = null;
+  const nameAfter = t.match(/\b(?:to|from|for)\s+([A-Za-z][A-Za-z0-9_\- ]{0,40})/i);
+  if(nameAfter) name = nameAfter[1].trim().split(/\s+/)[0]; // take first token after to/from (simple)
+  else {
+    // fallback: try last proper noun-like token
+    const words = t.split(/\s+/).filter(Boolean);
+    if(words.length){
+      const last = words[words.length-1];
+      if(!/^\d/.test(last)) name = last;
+    }
+  }
+  if(name) {
+    // clean punctuation
+    name = name.replace(/[^A-Za-z0-9_\- ]/g,'').trim();
+  }
+
+  // If amount or type or name missing, fail gracefully
+  if(!type || !amount || !name){
+    showActivity('Unable to fully parse. Try: "Credit 500 to Ravi"');
+    return false;
+  }
+
+  return addTransaction({type, amount, name, note: text, photo: photoData});
+}
+
+/* -----------------------------
+   UI actions: quick add / voice / camera
+   ----------------------------- */
+$('#parseBtn').addEventListener('click', ()=> {
+  const text = $('#quickInput').value.trim();
+  if(!text) { showActivity('Type something or use voice.'); return; }
+  parseCommand(text, null);
+  $('#quickInput').value = '';
+});
+
+$('#quickAddBtn').addEventListener('click', ()=>{
+  const t = $('#quickType').value;
+  const amt = Number($('#quickAmount').value);
+  const name = $('#quickName').value.trim();
+  if(!name || !amt){ showActivity('Enter name & amount'); return; }
+  addTransaction({type: t, amount: amt, name, note:'Manual quick add'});
+  $('#quickAmount').value = ''; $('#quickName').value = '';
+});
+
+/* Voice */
+$('#micBtn').addEventListener('click', ()=>{
+  // prefer standard SpeechRecognition if available
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SpeechRecognition){ alert('Speech Recognition not supported on this browser. Use Chrome on Android for best support.'); return; }
+  const rec = new SpeechRecognition();
+  rec.lang = 'en-IN';
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  showActivity('Listening... speak a command like: "Credit 500 to Ravi"');
+  rec.onresult = (ev) => {
+    const text = ev.results[0][0].transcript;
+    $('#quickInput').value = text;
+    parseCommand(text, null);
+    showActivity('Heard: ' + text);
+  };
+  rec.onerror = (ev) => showActivity('Speech error: ' + ev.error);
+  rec.start();
+});
+
+/* Camera (global) */
+$('#cameraInput').addEventListener('change', ev=>{
+  const file = ev.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    // attach as a photo transaction; since we don't know type/name, create a placeholder
+    // We'll try OCR? (not implemented offline) — instead add as "credit" with 0 and ask user to edit later
+    // Better: show preview and prompt for quick command
+    const data = reader.result;
+    showImagePreviewOnLanding(data);
+    // attempt to parse text field first; if quickInput contains parseable command, send photo with it
+    const quick = $('#quickInput').value.trim();
+    if(quick){
+      parseCommand(quick, data);
+      $('#quickInput').value = '';
+    } else {
+      // If no quick command, open a prompt for the user to enter "Credit 500 to Name"
+      const cmd = prompt('Attach photo — enter command to record (eg. "Credit 500 to Ravi")');
+      if(cmd) parseCommand(cmd, data);
+    }
+  };
+  reader.readAsDataURL(file);
+  // reset input so the same file can be selected again later
+  ev.target.value = '';
+});
+
+/* Camera for specific forms */
+$('#creditPhoto').addEventListener('change', ev=>{
+  const f = ev.target.files[0]; if(!f) return;
+  const r = new FileReader(); r.onload = ()=> { $('#creditPhoto').dataset.img = r.result; showActivity('Image attached to credit form'); }; r.readAsDataURL(f); ev.target.value='';
+});
+$('#debitPhoto').addEventListener('change', ev=>{
+  const f = ev.target.files[0]; if(!f) return;
+  const r = new FileReader(); r.onload = ()=> { $('#debitPhoto').dataset.img = r.result; showActivity('Image attached to debit form'); }; r.readAsDataURL(f); ev.target.value='';
+});
+
+/* Manual credit/debit adds */
+$('#creditAdd').addEventListener('click', ()=>{
+  const name = $('#creditName').value.trim(); const amount = Number($('#creditAmount').value); const note = $('#creditNote').value.trim();
+  const photo = $('#creditPhoto').dataset ? $('#creditPhoto').dataset.img : null;
+  if(!name || !amount){ showActivity('Enter name and amount for credit'); return; }
+  addTransaction({type:'credit', amount, name, note, photo});
+  $('#creditName').value=''; $('#creditAmount').value=''; $('#creditNote').value=''; if($('#creditPhoto').dataset) delete $('#creditPhoto').dataset.img;
+});
+
+$('#debitAdd').addEventListener('click', ()=>{
+  const name = $('#debitName').value.trim(); const amount = Number($('#debitAmount').value); const note = $('#debitNote').value.trim();
+  const photo = $('#debitPhoto').dataset ? $('#debitPhoto').dataset.img : null;
+  if(!name || !amount){ showActivity('Enter name and amount for debit'); return; }
+  addTransaction({type:'debit', amount, name, note, photo});
+  $('#debitName').value=''; $('#debitAmount').value=''; $('#debitNote').value=''; if($('#debitPhoto').dataset) delete $('#debitPhoto').dataset.img;
+});
+
+/* Create customer */
+$('#createCust').addEventListener('click', ()=>{
+  const name = $('#custName').value.trim(); const phone = $('#custPhone').value.trim();
+  if(!name){ showActivity('Enter a name'); return; }
+  createCustomer(name, phone);
+  $('#custName').value=''; $('#custPhone').value='';
+});
+
+/* Export / Import / Reset */
+$('#exportBtn').addEventListener('click', ()=>{
+  const data = JSON.stringify(state, null, 2);
+  const blob = new Blob([data], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'smartledger-backup.json'; a.click();
+  URL.revokeObjectURL(url);
+});
+
+$('#importBtn').addEventListener('click', ()=>$('#importFile').click());
+$('#importFile').addEventListener('change', ev=>{
+  const f = ev.target.files[0]; if(!f) return;
+  const r = new FileReader(); r.onload = ()=> {
+    try{
+      const imported = JSON.parse(r.result);
+      if(imported.customers && imported.transactions){ state = imported; save(); showActivity('Imported data'); }
+      else alert('Invalid file format');
+    }catch(err){ alert('Invalid JSON'); }
+  }; r.readAsText(f); ev.target.value='';
+});
+
+$('#resetBtn').addEventListener('click', ()=>{ if(confirm('Clear all local data?')){ localStorage.removeItem(STORAGE_KEY); state = {customers:[],transactions:[]}; renderAll(); showActivity('Data cleared'); } });
+
+/* Quick show activity */
+function showActivity(msg){
+  $('#activityLog').textContent = new Date().toLocaleTimeString() + ' — ' + msg;
+  setTimeout(()=>{ $('#activityLog').textContent = '—'; }, 4000);
+}
+
+/* Landing image preview */
+function showImagePreviewOnLanding(dataUrl){
+  const el = $('#landingPreview'); el.src = dataUrl; el.style.display = 'block';
+}
+
+/* -----------------------------
+   Rendering functions
+   ----------------------------- */
+function calcBalanceForCustomer(customerId){
+  return state.transactions.filter(t=>t.customerId === customerId).reduce((s,t)=> t.type === 'credit' ? s + t.amount : s - t.amount, 0);
+}
+
+function renderAll(){
+  // header numbers
+  $('#totalCustomers').textContent = state.customers.length;
+  const net = state.transactions.reduce((s,t)=> t.type==='credit'? s + t.amount : s - t.amount, 0);
+  $('#netBalance').textContent = fmt(net);
+  $('#totalTx').textContent = state.transactions.length;
+
+  // dashboard lists
+  const recent = state.transactions.slice().sort((a,b)=> new Date(b.date) - new Date(a.date)).slice(0,6);
+  const rl = $('#recentList'); rl.innerHTML = '';
+  if(!recent.length) rl.innerHTML = '<div class="muted">No transactions yet.</div>';
+  else{
+    recent.forEach(tx=>{
+      const c = state.customers.find(x=>x.id===tx.customerId) || {name:'Unknown'};
+      const div = document.createElement('div'); div.style.display='flex'; div.style.justifyContent='space-between'; div.style.padding='6px 0';
+      div.innerHTML = `<div><strong>${c.name}</strong><div class="muted" style="font-size:13px">${tx.note||''}</div></div><div style="text-align:right">${tx.type==='credit'?'+':''}${fmt(tx.amount)}<div class="muted" style="font-size:12px">${tx.date}</div></div>`;
+      rl.appendChild(div);
+    });
+  }
+
+  // customers lists
+  $('#dashCustomers').innerHTML = '';
+  $('#allCustomers').innerHTML = '';
+  if(state.customers.length === 0){
+    $('#dashCustomers').innerHTML = '<div class="muted">No customers yet.</div>';
+    $('#allCustomers').innerHTML = '<div class="muted">No customers yet.</div>';
+  } else {
+    state.customers.forEach(c=>{
+      const bal = calcBalanceForCustomer(c.id);
+      const div = document.createElement('div'); div.className='customer';
+      const left = document.createElement('div'); left.style.display='flex'; left.style.alignItems='center';
+      left.innerHTML = `<div class="avatar">${c.name.slice(0,1).toUpperCase()}</div><div><div style="font-weight:700">${c.name}</div><div class="muted">${c.phone||''}</div></div>`;
+      const right = document.createElement('div'); right.innerHTML = `<div style="font-weight:700">${fmt(bal)}</div>`;
+      div.appendChild(left); div.appendChild(right);
+      $('#dashCustomers').appendChild(div);
+
+      const panel = document.createElement('div'); panel.className='form'; panel.style.marginBottom='6px';
+      panel.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>${c.name}</strong><div class="muted">${c.phone||''}</div></div><div style="font-weight:700">${fmt(bal)}</div></div>`;
+      $('#allCustomers').appendChild(panel);
+    });
+  }
+
+  // transactions view
+  const at = $('#allTransactions'); at.innerHTML = '';
+  if(state.transactions.length === 0) at.innerHTML = '<div class="muted">No transactions yet.</div>';
+  else{
+    const table = document.createElement('table'); table.className='table'; table.innerHTML = `<thead><tr><th>Date</th><th>Customer</th><th>Type</th><th>Note</th><th>Amount</th></tr></thead>`;
+    const tbody = document.createElement('tbody');
+    state.transactions.slice().sort((a,b)=> new Date(b.date)-new Date(a.date)).forEach(tx=>{
+      const c = state.customers.find(x=>x.id===tx.customerId) || {name:'Unknown'};
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${tx.date}</td><td>${c.name}</td><td>${tx.type}</td><td>${tx.note||''}${tx.photo?'<div class="muted">📷 attached</div>':''}</td><td>${tx.type==='credit'?'+':''}${fmt(tx.amount)}</td>`;
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody); at.appendChild(table);
+  }
+
+  // credits/debits lists
+  const credits = state.transactions.filter(t=>t.type==='credit').slice().reverse();
+  const debits = state.transactions.filter(t=>t.type==='debit').slice().reverse();
+  $('#creditsList').innerHTML = credits.length ? credits.map(t=> {
+    const c = state.customers.find(x=>x.id===t.customerId) || {name:'Unknown'};
+    return `<div style="padding:8px 0;border-bottom:1px dashed #eef2f7">${t.date} • <strong>${c.name}</strong> — ${fmt(t.amount)} <div class="muted">${t.note||''}${t.photo? ' • 📷':''}</div></div>`;
+  }).join('') : '<div class="muted">No credits yet.</div>';
+  $('#debitsList').innerHTML = debits.length ? debits.map(t=> {
+    const c = state.customers.find(x=>x.id===t.customerId) || {name:'Unknown'};
+    return `<div style="padding:8px 0;border-bottom:1px dashed #eef2f7">${t.date} • <strong>${c.name}</strong> — ${fmt(t.amount)} <div class="muted">${t.note||''}${t.photo? ' • 📷':''}</div></div>`;
+  }).join('') : '<div class="muted">No debits yet.</div>';
+
+  // reports summary & chart
+  const sumCredits = state.transactions.filter(t=>t.type==='credit').reduce((s,t)=>s+t.amount,0);
+  const sumDebits = state.transactions.filter(t=>t.type==='debit').reduce((s,t)=>s+t.amount,0);
+  $('#sumCredits').textContent = fmt(sumCredits);
+  $('#sumDebits').textContent = fmt(sumDebits);
+  $('#sumNet').textContent = fmt(sumCredits - sumDebits);
+  drawReportChart(sumCredits, sumDebits);
+}
+
+/* -----------------------------
+   Reports chart (small bar)
+   ----------------------------- */
+function drawReportChart(credits, debits){
+  const canvas = $('#reportChart'); const ctx = canvas.getContext('2d');
+  const w = canvas.clientWidth; const h = canvas.height;
+  canvas.width = Math.floor(w*devicePixelRatio); canvas.height = Math.floor(h*devicePixelRatio);
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  ctx.clearRect(0,0,w,h);
+  // bars
+  const maxVal = Math.max(credits, debits, 1);
+  const pad = 24; const barW = 80;
+  const cx1 = pad; const cx2 = pad + barW + 20;
+  const yBase = h - 20;
+  ctx.fillStyle = '#e6eefc'; ctx.fillRect(0,0,w,h);
+  // credits bar
+  const cH = (credits / maxVal) * (h - 60);
+  ctx.fillStyle = '#10b981'; ctx.fillRect(cx1, yBase - cH, barW, cH);
+  ctx.fillStyle = '#0f172a'; ctx.font = '12px Inter'; ctx.fillText('Credits', cx1, yBase + 14);
+  ctx.fillText(fmt(credits), cx1, yBase - cH - 6);
+  // debits bar
+  const dH = (debits / maxVal) * (h - 60);
+  ctx.fillStyle = '#ef4444'; ctx.fillRect(cx2, yBase - dH, barW, dH);
+  ctx.fillStyle = '#0f172a'; ctx.fillText('Debits', cx2, yBase + 14);
+  ctx.fillText(fmt(debits), cx2, yBase - dH - 6);
+}
+
+/* -----------------------------
+   Initial load
+   ----------------------------- */
+load();
+
+/* Keep UI in sync when page first shown */
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) renderAll(); });
+
+/* Small utility: navigate programmatically */
+function navTo(page){ $$('section.page').forEach(p=>p.classList.remove('active')); const el = document.getElementById(page); if(el) el.classList.add('active'); $$('button.nav-btn').forEach(b=> b.classList.toggle('active', b.dataset.page===page)); }
+
+/* Expose navTo for inline buttons */
+window.navTo = navTo;
+
+</script>
+</body>
+</html>
